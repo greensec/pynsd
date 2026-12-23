@@ -500,8 +500,15 @@ def test_tsig_lifecycle(nsd_client: Client) -> None:
 
 
 def test_cookie_secret_lifecycle(nsd_client: Client) -> None:
-    secret = "0123456789abcdef0123456789abcdef"
+    # NSD >= 4.10 persists cookie secrets server-side and activates the first
+    # secret added after a fresh start directly; older servers always stage
+    # additions first. Saturating either behavior with a throwaway secret makes
+    # the lifecycle below deterministic on every supported server version.
+    # Secrets are unique per run because they persist across test runs.
+    filler = uuid.uuid4().hex
+    secret = uuid.uuid4().hex
 
+    assert nsd_client.request("add_cookie_secret", (filler,)).success is True
     assert nsd_client.request("add_cookie_secret", (secret,)).success is True
 
     staging = nsd_client.print_cookie_secrets()

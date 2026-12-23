@@ -43,6 +43,15 @@ class TestCookieSecretsRealFormat(unittest.TestCase):
         self.assertEqual(result.data["active"], "fadc87c6d59c301d02d18f4edcfbf651")
         self.assertEqual(result.data["staging"], "0123456789abcdef0123456789abcdef")
 
+    def test_source_line_is_dropped(self):
+        # newer NSD persists cookie secrets and prepends a source line
+        # with the file path - metadata, not a secret status
+        data = 'source: "/var/lib/nsd/cookiesecrets.txt"\nactive : abcdef0123456789\n'
+        result = ResponseParser.parse("print_cookie_secrets", data)
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data, {"active": "abcdef0123456789"})
+
     def test_single_active_only(self):
         result = ResponseParser.parse("print_cookie_secrets", "active : abcdef0123456789\n")
         self.assertTrue(result.is_success())

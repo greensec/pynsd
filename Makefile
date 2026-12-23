@@ -4,6 +4,9 @@ MUTMUT_CHILDREN ?= 4
 
 .PHONY: all format check validate test test-cov local-test bandit mutation vulture complexity xenon pyright reformat-ruff fix-ruff fix
 NSD_CONTROL_PORT ?= 8952
+# distro = debian stable apt package; or an upstream release pinned in docker/nsd/Dockerfile
+NSD_VERSION ?= distro
+export NSD_VERSION
 
 # Default target: runs format and check
 all: validate test
@@ -49,7 +52,6 @@ test-cov:
 local-test:
 	@set -eu; \
 	mkdir -p .integration-runtime/certs; \
-	mkdir -p .integration-runtime/state; \
 	mkdir -p .integration-runtime/zones/dynamic; \
 	trap 'NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml logs || true; NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml down -v || true' EXIT; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml up -d --build; \

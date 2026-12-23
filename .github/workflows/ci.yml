@@ -84,10 +84,18 @@ jobs:
           path: ./coverage.xml
 
   integration:
-    name: Integration Tests
+    name: Integration Tests (NSD ${{ matrix.nsd-version }})
     runs-on: ubuntu-latest
     needs: [checks, unit-tests]
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # distro tracks the debian stable package; pinned versions are upstream
+        # source builds (sha256 in docker/nsd/Dockerfile)
+        nsd-version: [distro, "4.15.4"]
+    env:
+      NSD_VERSION: ${{ matrix.nsd-version }}
 
     steps:
       - name: Checkout code
@@ -109,7 +117,6 @@ jobs:
       - name: Create integration runtime directories
         run: |
           mkdir -p .integration-runtime/certs
-          mkdir -p .integration-runtime/state
           mkdir -p .integration-runtime/zones/dynamic
 
       - name: Build and start NSD integration stack
@@ -131,7 +138,7 @@ jobs:
           echo "Runtime tree:"
           find .integration-runtime -maxdepth 4 -print || true
           echo "zone.list:"
-          cat .integration-runtime/state/zone.list || true
+          docker compose -f docker-compose.integration.yml exec -T nsd cat /runtime/state/zone.list || true
 
       - name: Tear down integration stack
         if: always()

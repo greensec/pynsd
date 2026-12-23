@@ -373,7 +373,9 @@ class ResponseParser:
             status, secret = line.split(":", 1)
             status = status.strip()
             secret = secret.strip()
-            if not status or not secret:
+            # newer NSD versions prepend a 'source:' line naming the file the
+            # secrets are persisted in - server metadata, not a secret status
+            if not status or not secret or status == "source":
                 continue
             result["result"][status] = secret
 
