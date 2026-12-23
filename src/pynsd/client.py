@@ -382,9 +382,8 @@ class Client:
             data: Data to send (will be encoded to bytes if it's a string)
 
         Raises:
-            socket.timeout: If the send operation times out
-            ssl.SSLError: If an SSL error occurs
-            socket.error: If a socket error occurs
+            NSDConnectionError: If not connected or the connection is lost
+            NSDTimeoutError: If the send operation times out
         """
         if not self.sock:
             raise NSDConnectionError("Not connected to NSD control port")
