@@ -60,10 +60,6 @@ jobs:
       id-token: write # IMPORTANT: mandatory for trusted publishing
 
     steps:
-      # needed for gh release create --generate-notes, which inspects git history
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
       - name: Download all the dists
         uses: actions/download-artifact@v8
         with:
@@ -109,6 +105,12 @@ jobs:
       contents: write # needed to create releases
 
     steps:
+      # needed for gh release create --generate-notes, which inspects git history
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Download all the dists
         uses: actions/download-artifact@v8
         with:
