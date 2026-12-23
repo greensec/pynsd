@@ -482,6 +482,11 @@ class Client:
         """
         if not isinstance(command, str) or not command.strip():
             raise ValueError("Command must be a non-empty string")
+        if command != command.strip() or any(c.isspace() for c in command):
+            # the command must be a single token: embedded whitespace would
+            # become part of the protocol command line, after which the
+            # response no longer matches this command's parser
+            raise ValueError(f"Command must be a single word without whitespace: {command!r}")
 
         for token in (command, *args):
             token = str(token)

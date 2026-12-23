@@ -224,3 +224,16 @@ class TestMultiChunkResponses(unittest.TestCase):
         client.request("reload")
         for call in sock.recv.call_args_list:
             self.assertEqual(call.args[0], 4096)
+
+
+class TestCommandTokenValidation(unittest.TestCase):
+    def test_whitespace_inside_command_rejected(self):
+        client, _sock = _connected_client()
+        for bad in ("status example.com", "status ", " status", "stat us"):
+            with self.assertRaises(ValueError, msg=bad):
+                client.request(bad)
+
+    def test_tab_inside_command_rejected(self):
+        client, _sock = _connected_client()
+        with self.assertRaises(ValueError):
+            client.request("status\texample.com")
