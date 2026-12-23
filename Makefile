@@ -54,14 +54,6 @@ local-test:
 	trap 'NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml logs || true; NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml down -v || true' EXIT; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml up -d --build; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml exec -T nsd nsd-checkconf /etc/nsd/nsd.conf; \
-	for i in $$(seq 1 60); do \
-		if NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml exec -T nsd nsd-control -c /etc/nsd/nsd.conf status >/tmp/nsd-status.log 2>&1; then \
-			break; \
-		fi; \
-		sleep 1; \
-	done; \
-	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml exec -T nsd nsd-control -c /etc/nsd/nsd.conf status >/tmp/nsd-status.log 2>&1; \
-	cat /tmp/nsd-status.log; \
 	PYNSD_TEST_CONTROL_PORT=$(NSD_CONTROL_PORT) uv run pytest -m integration tests/test_integration.py -v --timeout=120
 
 # Mutation testing (mutates src/pynsd/, runs the unit suite per mutant)

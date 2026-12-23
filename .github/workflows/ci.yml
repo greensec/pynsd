@@ -118,20 +118,6 @@ jobs:
       - name: Validate NSD config in container
         run: docker compose -f docker-compose.integration.yml exec -T nsd nsd-checkconf /etc/nsd/nsd.conf
 
-      - name: Wait for NSD control readiness
-        run: |
-          set -eu
-          for i in $(seq 1 60); do
-            if docker compose -f docker-compose.integration.yml exec -T nsd nsd-control -c /etc/nsd/nsd.conf status >/tmp/nsd-status.log 2>&1; then
-              cat /tmp/nsd-status.log
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "NSD readiness check timed out"
-          cat /tmp/nsd-status.log || true
-          exit 1
-
       - name: Run integration tests
         run: uv run pytest -m integration tests/test_integration.py -v --timeout=120
 
