@@ -157,7 +157,7 @@ class Client:
         """Ensure the connection is closed when the object is garbage collected."""
         try:
             self.close()
-        except Exception:
+        except Exception:  # nosec B110
             # Prevent exceptions during garbage collection
             pass
 

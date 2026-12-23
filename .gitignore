@@ -45,7 +45,7 @@ env33
 
 /.ruff_cache
 __pycache__
-/uv.lock
+/.python-version
 /.vscode
 /.pytest_cache
 /.vscode

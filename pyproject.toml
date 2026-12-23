@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta:__legacy__"
 name = "pynsd"
 description = "Library to connect and call command against new NSD >=4 control api."
 readme = "README.md"
-requires-python = ">=3.7"
+requires-python = ">=3.10"
 authors = [
     { name = "greenSec GmbH", email = "meinecke@greensec.de" }
 ]
@@ -38,8 +38,10 @@ version = {file = ["src/pynsd/VERSION"]}
 
 [dependency-groups]
 dev = [
+    "bandit>=1.7.5",
     "pyright>=1.1.408",
     "pytest>=7.0.1",
+    "radon>=6.0.0",
     "ruff>=0.0.17",
     "vulture>=2.8",
     "xenon>=0.9.3",

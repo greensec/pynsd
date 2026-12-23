@@ -37,9 +37,9 @@ class NSDCommand(enum.Enum):
     ASSOC_TSIG = "assoc_tsig"
 
     # Cookie secrets
-    ADD_COOKIE_SECRET = "add_cookie_secret"
-    DROP_COOKIE_SECRET = "drop_cookie_secret"
-    ACTIVATE_COOKIE_SECRET = "activate_cookie_secret"
+    ADD_COOKIE_SECRET = "add_cookie_secret"  # nosec B105
+    DROP_COOKIE_SECRET = "drop_cookie_secret"  # nosec B105
+    ACTIVATE_COOKIE_SECRET = "activate_cookie_secret"  # nosec B105
     PRINT_COOKIE_SECRETS = "print_cookie_secrets"
 
     # Verbosity control

@@ -1,6 +1,6 @@
 # Makefile
 
-.PHONY: all format check validate test local-test
+.PHONY: all format check validate test local-test bandit
 NSD_CONTROL_PORT ?= 8952
 
 # Default target: runs format and check
@@ -27,13 +27,16 @@ vulture:
 	vulture . --exclude .venv,migrations,tests --make-whitelist
 
 complexity:
-	radon cc . -a -nc
+	radon cc src/ tests/ -a -nc
 
 xenon:
 	xenon -b D -m B -a B .
 
 pyright:
 	pyright
+
+bandit:
+	bandit -c pyproject.toml -r src/
 
 test:
 	pytest -m "not integration"
@@ -57,5 +60,5 @@ local-test:
 	PYNSD_TEST_CONTROL_PORT=$(NSD_CONTROL_PORT) pytest -m integration tests/test_integration.py -v
 
 # Validate the code (format + check)
-validate: format check complexity pyright vulture
+validate: format check complexity pyright vulture bandit
 	@echo "Validation passed. Your code is ready to push."
