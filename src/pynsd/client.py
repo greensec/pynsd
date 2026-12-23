@@ -100,8 +100,13 @@ class Client:
             self.port = port
             self.unix_socket = None
 
-        self._bufsize = bufsize or BUFSIZE
-        self.timeout = timeout or DEFAULT_TIMEOUT
+        if bufsize is not None and bufsize <= 0:
+            raise ValueError(f"bufsize must be positive, got {bufsize}")
+        if timeout is not None and timeout <= 0:
+            raise ValueError(f"timeout must be positive, got {timeout}")
+
+        self._bufsize = bufsize if bufsize is not None else BUFSIZE
+        self.timeout = timeout if timeout is not None else DEFAULT_TIMEOUT
         self.ssl_verify = ssl_verify
         self.sock: Optional[Union[ssl.SSLSocket, socket.socket]] = None
 

@@ -354,6 +354,16 @@ class TestClientInit(unittest.TestCase):
         self.assertIsNone(client.host)
         self.assertEqual(client.port, 0)
 
+    def test_zero_or_negative_timeout_rejected(self):
+        for bad in (0, 0.0, -1, -0.5):
+            with self.assertRaises(ValueError, msg=f"timeout={bad}"):
+                Client(client_cert=self.cert_file.name, client_key=self.key_file.name, timeout=bad)
+
+    def test_zero_or_negative_bufsize_rejected(self):
+        for bad in (0, -1, -8192):
+            with self.assertRaises(ValueError, msg=f"bufsize={bad}"):
+                Client(client_cert=self.cert_file.name, client_key=self.key_file.name, bufsize=bad)
+
     def test_unix_socket_still_validates_certs(self):
         # control over unix sockets uses TLS with client certs just like TCP
         # (same accept path in remote.c), so missing cert files must be

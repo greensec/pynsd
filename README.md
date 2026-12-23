@@ -13,7 +13,6 @@ A modern Python client for the NSD (Name Server Daemon) control interface, provi
 - Type hints for better IDE support and code quality
 - Context manager support for safe resource handling
 - Comprehensive error handling with custom exceptions
-- Support for both synchronous and asynchronous operations
 - Parsed response objects with easy access to response data
 
 ## Installation
@@ -48,18 +47,18 @@ with pynsd.Client(
 ) as client:
     # Get server status
     status = client.status()
-    print(f"NSD is running with {status.data.get('num_zones', 0)} zones")
+    print(f"NSD version: {status.data.get('version')}")
 ```
 
 ### Common Operations
 
 ```python
-# Add a zone
-result = client.add_zone("example.com.", "example.com.zone")
+# Add a zone (the pattern must exist in the NSD configuration)
+result = client.addzone("example.com", "dynamic-primary")
 print(f"Added zone: {result.msg}")
 
 # Get zone status
-status = client.zonestatus("example.com.")
+status = client.zonestatus("example.com")
 print(f"Zone status: {status.data}")
 
 # Reload configuration
@@ -67,7 +66,7 @@ client.reload()
 
 # Get server statistics
 stats = client.stats_noreset()
-print(f"Queries: {stats.data.get('num_query', 0)}")
+print(f"Queries: {stats.data.get('num.queries', 0)}")
 ```
 
 ### Error Handling
@@ -76,7 +75,7 @@ print(f"Queries: {stats.data.get('num_query', 0)}")
 from pynsd import NSDCommandError, NSDConnectionError
 
 try:
-    client.add_zone("invalid.zone", "nonexistent.zone")
+    client.addzone("invalid.example", "nonexistent-pattern")
 except NSDCommandError as e:
     print(f"Command failed: {e}")
 except NSDConnectionError as e:
@@ -89,7 +88,7 @@ except NSDConnectionError as e:
 
 ```python
 # Using raw command API
-response = client.request("addzone", ("example.org.", "example.org.zone"))
+response = client.request("addzone", ("example.org", "dynamic-primary"))
 if response.is_success():
     print("Zone added successfully")
 ```

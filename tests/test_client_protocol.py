@@ -8,13 +8,13 @@ from pynsd.client import Client
 from pynsd.exception import NSDConnectionError, NSDTimeoutError
 
 
-def _make_client() -> Client:
+def _make_client(bufsize=None) -> Client:
     with mock.patch.object(Client, "_validate_cert_files", return_value=None):
-        return Client(client_cert="cert.pem", client_key="key.pem")
+        return Client(client_cert="cert.pem", client_key="key.pem", bufsize=bufsize)
 
 
-def _connected_client() -> tuple:
-    client = _make_client()
+def _connected_client(bufsize=None) -> tuple:
+    client = _make_client(bufsize=bufsize)
     sock = mock.Mock(spec=ssl.SSLSocket)
     client.sock = sock
     return client, sock
@@ -202,3 +202,25 @@ class TestInputValidation(unittest.TestCase):
         client, _sock = _connected_client()
         with self.assertRaises(ValueError):
             client.request("stätus")
+
+
+class TestMultiChunkResponses(unittest.TestCase):
+    def test_response_reassembled_across_recv_chunks(self):
+        client, sock = _connected_client()
+        payload = b"version: 4.6.1\nverbosity: 0\nratelimit: 200\n"
+        # split into awkward chunks, then EOF
+        chunks = [payload[:5], payload[5:20], payload[20:], b""]
+        sock.recv.side_effect = chunks
+
+        result = client.request("status")
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data["version"], "4.6.1")
+        self.assertEqual(result.data["ratelimit"], "200")
+
+    def test_recv_called_with_configured_bufsize(self):
+        client, sock = _connected_client(bufsize=4096)
+        sock.recv.side_effect = [b"ok\n", b""]
+        client.request("reload")
+        for call in sock.recv.call_args_list:
+            self.assertEqual(call.args[0], 4096)
