@@ -55,11 +55,11 @@ with pynsd.Client(
 
 ```python
 # Add a zone
-result = client.add_zone('example.com.', 'example.com.zone')
+result = client.add_zone("example.com.", "example.com.zone")
 print(f"Added zone: {result.msg}")
 
 # Get zone status
-status = client.zonestatus('example.com.')
+status = client.zonestatus("example.com.")
 print(f"Zone status: {status.data}")
 
 # Reload configuration
@@ -76,7 +76,7 @@ print(f"Queries: {stats.data.get('num_query', 0)}")
 from pynsd import NSDCommandError, NSDConnectionError
 
 try:
-    client.add_zone('invalid.zone', 'nonexistent.zone')
+    client.add_zone("invalid.zone", "nonexistent.zone")
 except NSDCommandError as e:
     print(f"Command failed: {e}")
 except NSDConnectionError as e:
@@ -89,7 +89,7 @@ except NSDConnectionError as e:
 
 ```python
 # Using raw command API
-response = client.request('addzone', ('example.org.', 'example.org.zone'))
+response = client.request("addzone", ("example.org.", "example.org.zone"))
 if response.is_success():
     print("Zone added successfully")
 ```
@@ -98,11 +98,7 @@ if response.is_success():
 
 ```python
 # Set custom timeout for operations (in seconds)
-client = pynsd.Client(
-    client_cert='cert.pem',
-    client_key='key.pem',
-    timeout=10.0
-)
+client = pynsd.Client(client_cert="cert.pem", client_key="key.pem", timeout=10.0)
 ```
 
 ## Development
