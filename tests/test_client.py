@@ -354,14 +354,16 @@ class TestClientInit(unittest.TestCase):
         self.assertIsNone(client.host)
         self.assertEqual(client.port, 0)
 
-    def test_unix_socket_skips_cert_validation(self):
-        # Nonexistent cert paths are fine when unix_socket is set
-        client = Client(
-            client_cert="/nonexistent/cert.pem",
-            client_key="/nonexistent/key.pem",
-            unix_socket="/tmp/nsd_test.sock",
-        )
-        self.assertIsNotNone(client.unix_socket)
+    def test_unix_socket_still_validates_certs(self):
+        # control over unix sockets uses TLS with client certs just like TCP
+        # (same accept path in remote.c), so missing cert files must be
+        # rejected at init time instead of failing obscurely in connect()
+        with self.assertRaises(NSDConfigurationError):
+            Client(
+                client_cert="/nonexistent/cert.pem",
+                client_key="/nonexistent/key.pem",
+                unix_socket="/tmp/nsd_test.sock",
+            )
 
     def test_validate_cert_files_missing_server_cert(self):
         with self.assertRaises(NSDConfigurationError):

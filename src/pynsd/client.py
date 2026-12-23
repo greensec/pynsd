@@ -43,8 +43,8 @@ class Client:
 
     Example:
         ```python
-        with ControlClient('client.crt', 'client.key', 'nsd.example.com') as client:
-            status = client.call('status')
+        with Client('client.crt', 'client.key', host='nsd.example.com') as client:
+            status = client.status()
             print(status)
         ```
 
@@ -117,8 +117,6 @@ class Client:
             NSDConfigurationError: If certificate or key files are invalid
         """
         try:
-            if self.unix_socket:
-                return
             if not self.client_cert.exists():
                 raise NSDConfigurationError(f"Certificate file not found: {self.client_cert}")
             if not self.client_key.exists():
@@ -139,12 +137,12 @@ class Client:
         """Enter the runtime context related to this object.
 
         Returns:
-            The ControlClient instance itself
+            The Client instance itself
 
         Example:
             ```python
             with pynsd.Client('client.crt', 'client.key') as client:
-                result = client.call('status')
+                result = client.status()
             ```
         """
         self.connect()
@@ -311,7 +309,7 @@ class Client:
     def __getattr__(self, name: str) -> Callable[..., Any]:
         """Make NSD control commands callable as methods.
 
-        This allows calling control commands as methods on the ControlClient instance,
+        This allows calling control commands as methods on the Client instance,
         e.g., client.zonestatus('example.com')
 
         Args:
@@ -329,7 +327,7 @@ class Client:
 
         def command_method(*args: Any, **kwargs: Any) -> Any:
             if kwargs:
-                raise TypeError("ControlClient methods do not accept keyword arguments")
+                raise TypeError("Client command methods do not accept keyword arguments")
             return self.request(name, args)
 
         return command_method
