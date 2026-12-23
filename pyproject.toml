@@ -71,6 +71,7 @@ addopts = [
     "--import-mode=importlib",
 ]
 pythonpath = ["."]
+testpaths = ["tests"]
 markers = [
     "integration: mark tests that require a live NSD container",
 ]
