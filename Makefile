@@ -46,9 +46,9 @@ test-cov:
 
 local-test:
 	@set -eu; \
-	mkdir -p tests/integration/runtime/certs; \
-	mkdir -p tests/integration/runtime/state; \
-	mkdir -p tests/integration/runtime/zones/dynamic; \
+	mkdir -p .integration-runtime/certs; \
+	mkdir -p .integration-runtime/state; \
+	mkdir -p .integration-runtime/zones/dynamic; \
 	trap 'NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml logs || true; NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml down -v || true' EXIT; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml up -d --build; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml exec -T nsd nsd-checkconf /etc/nsd/nsd.conf; \

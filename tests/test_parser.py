@@ -148,7 +148,7 @@ class TestResponseParserTransfer(unittest.TestCase):
 
 
 class TestResponseParserZoneStatus(unittest.TestCase):
-    STATUS_DATA = "example.com\n\tstate: ok\n\tserved-serial: 2021061901\n\tnotified-serial: 2021061901\n"
+    STATUS_DATA = "zone:\texample.com\n\tstate: ok\n\tserved-serial: 2021061901\n\tnotified-serial: 2021061901\n"
     STATUS_DATA_V4 = "zone:\texample.com\n\tstate: master\nok\n"
 
     def test_parse_zonestatus_success(self):
@@ -164,7 +164,7 @@ class TestResponseParserZoneStatus(unittest.TestCase):
         self.assertFalse(result.is_success())
 
     def test_parse_zonestatus_multiple_zones(self):
-        data = "example.com\n\tstate: ok\ntest.org\n\tstate: refreshing\n"
+        data = "zone:\texample.com\n\tstate: ok\nzone:\ttest.org\n\tstate: refreshing\n"
         result = ResponseParser.parse("zonestatus", data)
         self.assertTrue(result.is_success())
         zones = result.data

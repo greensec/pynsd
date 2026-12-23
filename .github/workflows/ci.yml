@@ -108,9 +108,9 @@ jobs:
 
       - name: Create integration runtime directories
         run: |
-          mkdir -p tests/integration/runtime/certs
-          mkdir -p tests/integration/runtime/state
-          mkdir -p tests/integration/runtime/zones/dynamic
+          mkdir -p .integration-runtime/certs
+          mkdir -p .integration-runtime/state
+          mkdir -p .integration-runtime/zones/dynamic
 
       - name: Build and start NSD integration stack
         run: docker compose -f docker-compose.integration.yml up -d --build
@@ -143,9 +143,9 @@ jobs:
         if: always()
         run: |
           echo "Runtime tree:"
-          find tests/integration/runtime -maxdepth 4 -print || true
+          find .integration-runtime -maxdepth 4 -print || true
           echo "zone.list:"
-          cat tests/integration/runtime/state/zone.list || true
+          cat .integration-runtime/state/zone.list || true
 
       - name: Tear down integration stack
         if: always()

@@ -75,9 +75,6 @@ testpaths = ["tests"]
 markers = [
     "integration: mark tests that require a live NSD container",
 ]
-norecursedirs = [
-    "tests/integration/runtime",
-]
 
 [tool.coverage.run]
 source = ["src/pynsd"]

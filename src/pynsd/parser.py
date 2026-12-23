@@ -94,7 +94,7 @@ class ResponseParser:
     )
 
     @classmethod
-    def parse(cls, cmd: str, data: Union[bytes, str]) -> Response:
+    def parse(cls, cmd: str, data: Optional[Union[bytes, str]]) -> Response:
         """Parse the response from an NSD control command.
 
         Args:
@@ -107,7 +107,7 @@ class ResponseParser:
         return Response(cls._parse(cmd, data))
 
     @classmethod
-    def _parse(cls, cmd: str, data: Union[bytes, str]) -> Dict[str, Any]:
+    def _parse(cls, cmd: str, data: Optional[Union[bytes, str]]) -> Dict[str, Any]:
         """Internal method to parse command response data.
 
         Args:
@@ -119,6 +119,9 @@ class ResponseParser:
         """
         if not cmd:
             return {"success": False, "msg": ["No command provided"]}
+
+        if data is None:
+            data = ""
 
         # Convert bytes to string if needed
         if isinstance(data, bytes):
@@ -309,10 +312,6 @@ class ResponseParser:
             if line.startswith("zone:"):
                 _, zone_name = line.split(":", 1)
                 current_zone = zone_name.strip()
-                result["result"][current_zone] = {}
-            # New zone section starts with zone name
-            elif ":" not in line and "=" not in line and not line.startswith("["):
-                current_zone = line.strip()
                 result["result"][current_zone] = {}
             elif current_zone and ":" in line:
                 key, value = line.split(":", 1)

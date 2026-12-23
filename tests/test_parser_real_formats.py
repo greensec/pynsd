@@ -106,6 +106,11 @@ class TestVerbosityQuery(unittest.TestCase):
         result = ResponseParser.parse("verbosity", "verbosity 2\n")
         self.assertTrue(result.is_success())
 
+    def test_verbosity_query_parses_level(self):
+        result = ResponseParser.parse("verbosity", "verbosity 7\n")
+        assert result.data is not None
+        self.assertEqual(result.data, {"verbosity": 7})
+
     def test_verbosity_set_still_ok(self):
         result = ResponseParser.parse("verbosity", "ok\n")
         self.assertTrue(result.is_success())
@@ -120,6 +125,8 @@ class TestBulkZoneCommands(unittest.TestCase):
         self.assertTrue(result.is_success())
         assert result.msg is not None
         self.assertIn("added 2 zones", result.msg[-1])
+        assert result.data is not None
+        self.assertEqual(result.data["zones"], 2)
 
     def test_addzones_empty_input(self):
         result = ResponseParser.parse("addzones", "added 0 zones\n")
@@ -134,6 +141,67 @@ class TestBulkZoneCommands(unittest.TestCase):
         data = "removed: example.com\ndeleted 1 zones\n"
         result = ResponseParser.parse("delzones", data)
         self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data["zones"], 1)
+
+    def test_addzones_missing_summary_fails(self):
+        # a truncated response without the summary line is not a success
+        result = ResponseParser.parse("addzones", "added: example.com dynamic-primary\n")
+        self.assertFalse(result.is_success())
+        assert result.data is not None
+        self.assertIsNone(result.data["zones"])
+
+
+class TestZoneStatusRealFormat(unittest.TestCase):
+    """Real zonestatus output uses 'zone:' prefixed names with tab-indented keys."""
+
+    def test_garbage_lines_do_not_become_zones(self):
+        # lines without the 'zone:' prefix are not zone names; unparseable
+        # output must not be reported as successful zone data
+        result = ResponseParser.parse("zonestatus", "some random garbage\n")
+        self.assertFalse(result.is_success())
+        self.assertEqual(result.data, {})
+
+    def test_real_format_with_serials(self):
+        data = (
+            "zone:\texample.com\n"
+            "\tstate: ok\n"
+            '\tserved-serial: "2023010101 since 2026-03-27T10:00:00"\n'
+            '\tcommit-serial: "2023010101 since 2026-03-27T10:00:00"\n'
+        )
+        result = ResponseParser.parse("zonestatus", data)
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data["example.com"]["state"], "ok")
+        # values keep their quoted form but colons inside values must not
+        # truncate them (maxsplit=1 on the first colon only)
+        self.assertIn("2026-03-27T10:00:00", result.data["example.com"]["served-serial"])
+
+    def test_multi_zone_real_format(self):
+        data = "zone:\texample.com\n\tstate: master\nzone:\texample.org\n\tstate: refreshing\n"
+        result = ResponseParser.parse("zonestatus", data)
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(sorted(result.data), ["example.com", "example.org"])
+        self.assertEqual(result.data["example.org"]["state"], "refreshing")
+
+
+class TestParseEdgeCases(unittest.TestCase):
+    def test_empty_command_fails_with_message(self):
+        result = ResponseParser.parse("", "ok\n")
+        self.assertFalse(result.is_success())
+        assert result.msg is not None
+        self.assertEqual(result.msg, ["No command provided"])
+
+    def test_non_ascii_bytes_fall_back_to_replacement(self):
+        # high-bit bytes must not crash the parser; the line-based
+        # error detection still applies after lossy decoding
+        result = ResponseParser.parse("status", b"version: 4.6.1\xff\n")
+        self.assertTrue(result.is_success())
+
+    def test_none_data_does_not_crash(self):
+        result = ResponseParser.parse("status", None)
+        self.assertFalse(result.is_success())
 
 
 if __name__ == "__main__":

@@ -8,13 +8,14 @@ from typing import Dict, Iterator, List
 import pytest
 
 from pynsd.client import Client
+from pynsd.exception import NSDCommandError
 
 
 pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPOSE_FILE = REPO_ROOT / "docker-compose.integration.yml"
-RUNTIME_DIR = REPO_ROOT / "tests" / "integration" / "runtime"
+RUNTIME_DIR = REPO_ROOT / ".integration-runtime"
 RUNTIME_CERTS_DIR = RUNTIME_DIR / "certs"
 RUNTIME_DYNAMIC_ZONE_DIR = RUNTIME_DIR / "zones" / "dynamic"
 CONTROL_PORT = int(os.environ.get("PYNSD_TEST_CONTROL_PORT", "8952"))
@@ -221,3 +222,76 @@ def test_delzone_removes_dynamic_zone(nsd_client: Client) -> None:
         assert after_delete.returncode != 0 or zone_name not in after_delete.stdout
     finally:
         _cleanup_dynamic_zone(zone_name)
+
+
+def test_zonestatus_of_unknown_zone_raises_command_error(nsd_client: Client) -> None:
+    # the server answers 'error zone ... not configured'; this must surface
+    # as a command failure, not as parsed zone data
+    with pytest.raises(NSDCommandError):
+        nsd_client.zonestatus(f"absent-{uuid.uuid4().hex}.example")
+
+
+def test_stats_returns_parsed_keys(nsd_client: Client) -> None:
+    result = nsd_client.stats()
+
+    assert result.success is True
+    assert isinstance(result.data, dict)
+    assert "time.elapsed" in result.data
+    assert "num.queries" in result.data
+
+
+def test_verbosity_query_and_set(nsd_client: Client) -> None:
+    query = nsd_client.request("verbosity")
+    assert query.success is True
+    assert isinstance(query.data, dict)
+    original_level = query.data["verbosity"]
+    assert isinstance(original_level, int)
+
+    try:
+        assert nsd_client.request("verbosity", (original_level + 1,)).success is True
+        changed = nsd_client.request("verbosity")
+        assert isinstance(changed.data, dict)
+        assert changed.data["verbosity"] == (original_level + 1) % 256
+    finally:
+        nsd_client.request("verbosity", (original_level,))
+
+
+def test_print_cookie_secrets_returns_status_dict(nsd_client: Client) -> None:
+    result = nsd_client.print_cookie_secrets()
+
+    assert result.success is True
+    assert isinstance(result.data, dict)
+    for status, secret in result.data.items():
+        assert status in ("active", "staging")
+        int(secret, 16)  # hex secret
+
+
+def test_addzones_delzones_bulk_roundtrip(nsd_client: Client) -> None:
+    zone_names = [f"bulk-{uuid.uuid4().hex}.example" for _ in range(2)]
+
+    try:
+        for zone_name in zone_names:
+            _write_dynamic_zone_file(zone_name)
+
+        # each bulk input line is '<zone> <pattern>', like addzone's arguments
+        input_lines = [f"{zone_name} dynamic-primary" for zone_name in zone_names]
+        add_result = nsd_client.addzones(*input_lines)
+        assert add_result.success is True
+        assert isinstance(add_result.data, dict)
+        assert add_result.data["zones"] == 2
+
+        for zone_name in zone_names:
+            status = _nsd_control("zonestatus", zone_name, check=False)
+            assert status.returncode == 0 and zone_name in status.stdout
+
+        del_result = nsd_client.delzones(*zone_names)
+        assert del_result.success is True
+        assert isinstance(del_result.data, dict)
+        assert del_result.data["zones"] == 2
+
+        for zone_name in zone_names:
+            status = _nsd_control("zonestatus", zone_name, check=False)
+            assert status.returncode != 0 or zone_name not in status.stdout
+    finally:
+        for zone_name in zone_names:
+            _cleanup_dynamic_zone(zone_name)

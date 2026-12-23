@@ -8,4 +8,4 @@ services:
     volumes:
       - ./tests/integration/nsd.conf:/etc/nsd/nsd.conf:ro
       - ./tests/integration/zones/static:/zones/static:ro
-      - ./tests/integration/runtime:/runtime
+      - ./.integration-runtime:/runtime
