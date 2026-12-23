@@ -252,3 +252,39 @@ class TestArgsTypeValidation(unittest.TestCase):
         sock.recv.side_effect = [b"ok\n", b""]
         result = client.request("notify", ["example.com"])
         self.assertTrue(result.is_success())
+
+
+class TestConstructorDefaults(unittest.TestCase):
+    def test_default_host_port_timeout_bufsize(self):
+        client = _make_client()
+        self.assertEqual(client.host, "127.0.0.1")
+        self.assertEqual(client.port, 8952)
+        self.assertEqual(client.timeout, 30.0)
+        self.assertEqual(client._bufsize, 8192)
+        self.assertTrue(client.ssl_verify)
+
+    def test_small_positive_timeout_and_bufsize_accepted(self):
+        with mock.patch.object(Client, "_validate_cert_files", return_value=None):
+            client = Client(client_cert="c", client_key="k", timeout=1, bufsize=1)
+        self.assertEqual(client.timeout, 1)
+        self.assertEqual(client._bufsize, 1)
+
+    def test_explicit_values_stored(self):
+        with mock.patch.object(Client, "_validate_cert_files", return_value=None):
+            client = Client(client_cert="c", client_key="k", timeout=7.5, bufsize=4096, ssl_verify=False)
+        self.assertEqual(client.timeout, 7.5)
+        self.assertEqual(client._bufsize, 4096)
+        self.assertFalse(client.ssl_verify)
+
+
+class TestCommandErrorResponse(unittest.TestCase):
+    def test_command_error_carries_response(self):
+        from pynsd.exception import NSDCommandError
+
+        client, sock = _connected_client()
+        sock.recv.side_effect = [b"error zone x not configured\n", b""]
+        with self.assertRaises(NSDCommandError) as ctx:
+            client.request("zonestatus", ("x",))
+        self.assertIsNotNone(ctx.exception.response)
+        assert ctx.exception.response is not None
+        self.assertFalse(ctx.exception.response.is_success())
