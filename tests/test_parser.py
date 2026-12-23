@@ -212,18 +212,19 @@ class TestResponseParserCookieSecrets(unittest.TestCase):
     COOKIE_DATA = "active : deadbeef01234567\nstaging: 01234567deadbeef\n"
 
     def test_parse_cookie_secrets_success(self):
-        # result["result"] is a list, tested via _parse to avoid Dict[str,Any] annotation mismatch
-        raw = ResponseParser._parse("print_cookie_secrets", self.COOKIE_DATA)
-        self.assertTrue(raw["success"])
-        cookies = raw["result"]
+        result = ResponseParser.parse("print_cookie_secrets", self.COOKIE_DATA)
+        self.assertTrue(result.is_success())
+        cookies = result.data
+        assert isinstance(cookies, dict)
         self.assertEqual(len(cookies), 2)
         self.assertEqual(cookies["active"], "deadbeef01234567")
         self.assertEqual(cookies["staging"], "01234567deadbeef")
 
     def test_parse_cookie_secrets_single(self):
-        raw = ResponseParser._parse("print_cookie_secrets", "active : abc123\n")
-        self.assertTrue(raw["success"])
-        self.assertEqual(raw["result"]["active"], "abc123")
+        result = ResponseParser.parse("print_cookie_secrets", "active : abc123\n")
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data["active"], "abc123")
 
 
 if __name__ == "__main__":
