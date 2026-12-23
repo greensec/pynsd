@@ -436,7 +436,7 @@ def test_zonestatus_all_zones(nsd_client: Client) -> None:
             # dynamically added zones report their pattern; the static config
             # zone has no pattern field in zonestatus output
             assert result.data[zone_name]["pattern"] == "dynamic-primary"
-        assert "example.com" in result.data
+        # direct index: a missing static zone fails here with a clear KeyError
         assert "state" in result.data["example.com"]
     finally:
         for zone_name in zone_names:
