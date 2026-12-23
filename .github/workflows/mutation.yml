@@ -1,0 +1,61 @@
+name: Mutation Testing
+
+on:
+  # nightly, 04:00 UTC
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutmut:
+    name: Mutation Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Restore mutmut stats
+        # A full run does not fit in one job; the stats file lets each
+        # nightly run resume where the previous one stopped. Mutmut keys
+        # results by function hash, so changed code is re-checked anyway.
+        uses: actions/cache@v6
+        with:
+          path: mutants/mutmut-stats.json
+          key: mutmut-stats-${{ github.run_id }}
+          restore-keys: |
+            mutmut-stats-
+
+      - name: Run mutmut
+        run: uv run mutmut run
+
+      - name: Show results
+        if: always()
+        run: uv run mutmut results
+
+      - name: Upload mutmut results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutmut-results
+          path: mutants/
+          retention-days: 30

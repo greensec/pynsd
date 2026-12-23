@@ -31,34 +31,22 @@ jobs:
         run: uv sync --locked
 
       - name: Run Ruff (PEP 8 Formatting)
-        run: |
-          source .venv/bin/activate
-          make format
+        run: make format
 
       - name: Run Ruff (Linting + Docstrings)
-        run: |
-          source .venv/bin/activate
-          make check
+        run: make check
 
       - name: Run vulture (Duplicate Code)
-        run: |
-          source .venv/bin/activate
-          make vulture
+        run: make vulture
 
       - name: Run xenon (Cyclomatic Complexity)
-        run: |
-          source .venv/bin/activate
-          make xenon
+        run: make xenon
 
       - name: Run pyright (Type Checking)
-        run: |
-          source .venv/bin/activate
-          make pyright
+        run: make pyright
 
       - name: Run bandit (Security Linter)
-        run: |
-          source .venv/bin/activate
-          make bandit
+        run: make bandit
 
   unit-tests:
     name: Unit Tests (Python ${{ matrix.python-version }})
@@ -86,14 +74,20 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Run pytest (Test Suite)
-        run: |
-          source .venv/bin/activate
-          make test
+      - name: Run pytest (Test Suite + Coverage)
+        run: make test-cov
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report-${{ matrix.python-version }}
+          path: ./coverage.xml
 
   integration:
     name: Integration Tests
     runs-on: ubuntu-latest
+    needs: [checks, unit-tests]
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
@@ -139,9 +133,7 @@ jobs:
           exit 1
 
       - name: Run integration tests
-        run: |
-          source .venv/bin/activate
-          pytest -m integration tests/test_integration.py -v
+        run: uv run pytest -m integration tests/test_integration.py -v --timeout=120
 
       - name: Print Docker compose logs
         if: always()

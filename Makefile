@@ -1,6 +1,6 @@
 # Makefile
 
-.PHONY: all format check validate test local-test bandit
+.PHONY: all format check validate test test-cov local-test bandit mutation vulture complexity xenon pyright reformat-ruff fix-ruff fix
 NSD_CONTROL_PORT ?= 8952
 
 # Default target: runs format and check
@@ -8,38 +8,41 @@ all: validate test
 
 # Format the code using ruff
 format:
-	ruff format --check --diff .
+	uv run ruff format --check --diff .
 
 reformat-ruff:
-	ruff format .
+	uv run ruff format .
 
 # Check the code using ruff
 check:
-	ruff check .
+	uv run ruff check .
 
 fix-ruff:
-	ruff check . --fix
+	uv run ruff check . --fix
 
 fix: reformat-ruff fix-ruff
 	@echo "Updated code."
 
 vulture:
-	vulture . --exclude .venv,migrations,tests --make-whitelist
+	uv run vulture . --exclude .venv,migrations,tests,mutants --make-whitelist
 
 complexity:
-	radon cc src/ tests/ -a -nc
+	uv run radon cc src/ tests/ -a -nc
 
 xenon:
-	xenon -b D -m B -a B .
+	uv run xenon -b D -m B -a B src/
 
 pyright:
-	pyright
+	uv run pyright
 
 bandit:
-	bandit -c pyproject.toml -r src/
+	uv run bandit -c pyproject.toml -r src/
 
 test:
-	pytest -m "not integration"
+	uv run pytest -m "not integration"
+
+test-cov:
+	uv run pytest -m "not integration" --cov --cov-report=xml --cov-report=term-missing
 
 local-test:
 	@set -eu; \
@@ -57,7 +60,12 @@ local-test:
 	done; \
 	NSD_CONTROL_PORT=$(NSD_CONTROL_PORT) docker compose -f docker-compose.integration.yml exec -T nsd nsd-control -c /etc/nsd/nsd.conf status >/tmp/nsd-status.log 2>&1; \
 	cat /tmp/nsd-status.log; \
-	PYNSD_TEST_CONTROL_PORT=$(NSD_CONTROL_PORT) pytest -m integration tests/test_integration.py -v
+	PYNSD_TEST_CONTROL_PORT=$(NSD_CONTROL_PORT) uv run pytest -m integration tests/test_integration.py -v --timeout=120
+
+# Mutation testing (mutates src/pynsd/, runs the unit suite per mutant)
+mutation:
+	uv run mutmut run
+	uv run mutmut results
 
 # Validate the code (format + check)
 validate: format check complexity pyright vulture bandit

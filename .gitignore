@@ -25,6 +25,9 @@ pip-log.txt
 
 # Unit test / coverage reports
 .coverage
+.coverage.*
+htmlcov/
+coverage.xml
 .tox
 nosetests.xml
 
@@ -50,6 +53,9 @@ __pycache__
 /.pytest_cache
 /.vscode
 /.venv
+
+# mutmut mutation testing artifacts
+mutants/
 
 # Integration test runtime artifacts (TLS keys, state, dynamic zones)
 /tests/integration/runtime/certs/*
