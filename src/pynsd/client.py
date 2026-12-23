@@ -483,6 +483,10 @@ class Client:
             for char in FORBIDDEN_CHARS:
                 if char in token:
                     raise ValueError(f"Command or argument contains forbidden control character {char!r}: {token!r}")
+            try:
+                token.encode("ascii")
+            except UnicodeEncodeError:
+                raise ValueError(f"Command or argument must be ASCII-encodable: {token!r}") from None
 
         try:
             # Ensure we're connected

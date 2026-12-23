@@ -190,3 +190,15 @@ class TestFetchErrorMapping(unittest.TestCase):
             client.request("status")
         # the broken socket must be closed, not just dereferenced
         sock.close.assert_called()
+
+
+class TestInputValidation(unittest.TestCase):
+    def test_non_ascii_argument_rejected_with_value_error(self):
+        client, _sock = _connected_client()
+        with self.assertRaises(ValueError):
+            client.request("zonestatus", ("münchen.example",))
+
+    def test_non_ascii_command_rejected_with_value_error(self):
+        client, _sock = _connected_client()
+        with self.assertRaises(ValueError):
+            client.request("stätus")
