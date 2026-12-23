@@ -426,14 +426,17 @@ class Client:
                     logger.error(error_msg)
                     raise NSDTimeoutError(error_msg) from e
                 except (ConnectionResetError, BrokenPipeError) as e:
-                    self.sock = None  # Mark connection as closed
+                    self.close()  # Close the broken connection's fd
                     error_msg = f"Connection lost while receiving data: {e}"
                     logger.error(error_msg)
                     raise NSDConnectionError(error_msg) from e
                 except OSError as e:
-                    error_msg = f"Error receiving data: {e}"
+                    # Includes ssl.SSLError (a subclass): any receive failure
+                    # on the control channel means the connection is dead
+                    self.close()
+                    error_msg = f"Connection lost while receiving data: {e}"
                     logger.error(error_msg)
-                    raise NSDError(error_msg) from e
+                    raise NSDConnectionError(error_msg) from e
 
             # Combine all received data
             response = b"".join(buffer)

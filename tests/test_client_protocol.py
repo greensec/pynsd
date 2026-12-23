@@ -165,3 +165,28 @@ class TestConnectSocketLeak(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFetchErrorMapping(unittest.TestCase):
+    def test_recv_sslerror_raises_connection_error(self):
+        client, sock = _connected_client()
+        sock.recv.side_effect = ssl.SSLError("tls broken")
+
+        with self.assertRaises(NSDConnectionError):
+            client.request("status")
+
+    def test_recv_generic_oserror_raises_connection_error(self):
+        client, sock = _connected_client()
+        sock.recv.side_effect = OSError("network unreachable")
+
+        with self.assertRaises(NSDConnectionError):
+            client.request("status")
+
+    def test_recv_reset_closes_socket_fd(self):
+        client, sock = _connected_client()
+        sock.recv.side_effect = ConnectionResetError("reset by peer")
+
+        with self.assertRaises(NSDConnectionError):
+            client.request("status")
+        # the broken socket must be closed, not just dereferenced
+        sock.close.assert_called()
