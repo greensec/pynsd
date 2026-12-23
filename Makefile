@@ -1,5 +1,7 @@
 # Makefile
 
+MUTMUT_CHILDREN ?= 4
+
 .PHONY: all format check validate test test-cov local-test bandit mutation vulture complexity xenon pyright reformat-ruff fix-ruff fix
 NSD_CONTROL_PORT ?= 8952
 
@@ -64,7 +66,7 @@ local-test:
 
 # Mutation testing (mutates src/pynsd/, runs the unit suite per mutant)
 mutation:
-	uv run mutmut run
+	uv run mutmut run --max-children $(MUTMUT_CHILDREN)
 	uv run mutmut results
 
 # Validate the code (format + check)

@@ -46,7 +46,7 @@ jobs:
             mutmut-stats-
 
       - name: Run mutmut
-        run: uv run mutmut run
+        run: uv run mutmut run --max-children 4
 
       - name: Show results
         if: always()
