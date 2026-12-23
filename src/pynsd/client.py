@@ -481,6 +481,10 @@ class Client:
         """
         if not isinstance(command, str) or not command.strip():
             raise ValueError("Command must be a non-empty string")
+        if not isinstance(args, (tuple, list)):
+            # a bare string would be iterated character by character below,
+            # producing a garbage command line instead of one argument
+            raise TypeError(f"args must be a tuple or list, got {type(args).__name__}")
         if command != command.strip() or any(c.isspace() for c in command):
             # the command must be a single token: embedded whitespace would
             # become part of the protocol command line, after which the

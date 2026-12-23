@@ -237,3 +237,18 @@ class TestCommandTokenValidation(unittest.TestCase):
         client, _sock = _connected_client()
         with self.assertRaises(ValueError):
             client.request("status\texample.com")
+
+
+class TestArgsTypeValidation(unittest.TestCase):
+    def test_string_args_rejected(self):
+        # a bare string would be iterated character by character,
+        # producing a garbage command line instead of one argument
+        client, _sock = _connected_client()
+        with self.assertRaises(TypeError):
+            client.request("zonestatus", "example.com")
+
+    def test_list_args_accepted(self):
+        client, sock = _connected_client()
+        sock.recv.side_effect = [b"ok\n", b""]
+        result = client.request("notify", ["example.com"])
+        self.assertTrue(result.is_success())
