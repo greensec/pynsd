@@ -77,8 +77,6 @@ class ResponseParser:
         "addzone",
         "delzone",
         "changezone",
-        "addzones",
-        "delzones",
         "reconfig",
         "log_reopen",
         "notify",
@@ -86,7 +84,6 @@ class ResponseParser:
         "stop",
         "repattern",
         "write",
-        "verbosity",
         "update_tsig",
         "add_tsig",
         "del_tsig",
@@ -120,8 +117,8 @@ class ResponseParser:
         Returns:
             Dictionary containing the parsed response
         """
-        if not data or not cmd:
-            return {"success": False, "msg": ["No data or command provided"]}
+        if not cmd:
+            return {"success": False, "msg": ["No command provided"]}
 
         # Convert bytes to string if needed
         if isinstance(data, bytes):
@@ -132,6 +129,13 @@ class ResponseParser:
 
         # Strip any whitespace
         data = data.strip()
+
+        # NSD reports failures as lines starting with 'error'. Check this
+        # before routing so error text is never mistaken for result data.
+        # (nsd-control uses the same first-line check for its exit code.)
+        first_line = data.split("\n", 1)[0] if data else ""
+        if first_line.startswith("error"):
+            return {"success": False, "msg": data.split("\n") if data else []}
 
         # Route to appropriate parser based on command
         if cmd == "status":
@@ -148,6 +152,10 @@ class ResponseParser:
             return cls._parse_tsig_info(data)
         elif cmd == "print_cookie_secrets":
             return cls._parse_cookie_secrets(data)
+        elif cmd == "verbosity":
+            return cls._parse_verbosity(data)
+        elif cmd in ("addzones", "delzones"):
+            return cls._parse_zones_bulk(cmd, data)
         elif cmd in cls.OK_COMMANDS:
             return cls._parse_ok(data)
 
@@ -218,6 +226,45 @@ class ResponseParser:
         except ValueError:
             return {"success": False, "msg": [data]}
 
+    @staticmethod
+    def _parse_verbosity(data: str) -> Dict[str, Any]:
+        """Parse the response from the 'verbosity' command.
+
+        Setting verbosity returns 'ok', querying it (no argument)
+        returns 'verbosity N' instead.
+        """
+        match = re.match(r"^verbosity\s+(\d+)\s*$", data)
+        if match:
+            return {"success": True, "result": {"verbosity": int(match.group(1))}}
+        return ResponseParser._parse_ok(data)
+
+    @staticmethod
+    def _parse_zones_bulk(cmd: str, data: str) -> Dict[str, Any]:
+        """Parse the response from the 'addzones' or 'delzones' command.
+
+        These commands answer with one result line per input line
+        (e.g. 'added: example.com pattern') and finish with a summary
+        line ('added 2 zones'). There is no 'ok' line. Any line starting
+        with 'error' means at least one input line failed.
+        """
+        lines = [line.strip() for line in data.split("\n") if line.strip()]
+        verb = "added" if cmd == "addzones" else "deleted"
+        count: Optional[int] = None
+        summary_found = False
+
+        for line in lines:
+            match = re.match(rf"^{verb}\s+(\d+)\s+zones?\s*$", line)
+            if match:
+                summary_found = True
+                count = int(match.group(1))
+
+        has_error = any(line.startswith("error") for line in lines)
+        return {
+            "msg": lines,
+            "success": summary_found and not has_error,
+            "result": {"zones": count},
+        }
+
     @classmethod
     def _parse_transfer(cls, data: str) -> Dict[str, Any]:
         """Parse the response from the 'transfer' or 'force_transfer' command.
@@ -228,18 +275,18 @@ class ResponseParser:
         Returns:
             Dictionary containing the transfer result
         """
-        result = cls._parse_ok(data)
-        result["zones"] = None
+        parsed = cls._parse_ok(data)
+        zones = None
 
-        if result["success"]:
+        if parsed["success"]:
             match = re.search(r"(\d+)\s+zones?\b", data, re.IGNORECASE)
             if match:
                 try:
-                    result["zones"] = int(match.group(1))
+                    zones = int(match.group(1))
                 except (ValueError, IndexError):
                     pass
 
-        return result
+        return {"msg": parsed["msg"], "success": parsed["success"], "result": {"zones": zones}}
 
     @classmethod
     def _parse_zonestatus(cls, data: str) -> Dict[str, Any]:
@@ -274,9 +321,17 @@ class ResponseParser:
         result["success"] = bool(result["result"])
         return result
 
+    # Matches one print_tsig output line, e.g.:
+    # key: name: "key.example" secret: "c2VjcmV0" algorithm: hmac-sha256
+    TSIG_LINE_RE: Pattern = re.compile(r'^key:\s*name:\s*"([^"]+)"\s*secret:\s*"([^"]+)"\s*algorithm:\s*(\S+)\s*$')
+
     @classmethod
     def _parse_tsig_info(cls, data: str) -> Dict[str, Any]:
         """Parse the response from the 'print_tsig' command.
+
+        The server prints one line per key in the format:
+        key: name: "<name>" secret: "<secret>" algorithm: <algorithm>
+        A server without keys legitimately returns an empty response.
 
         Args:
             data: The response data as a string
@@ -285,20 +340,12 @@ class ResponseParser:
             Dictionary containing TSIG key information
         """
         result: Dict[str, Any] = {"success": True, "result": {}}
-        current_key = None
 
         for line in data.split("\n"):
-            line = line.strip()
-            if not line:
-                continue
-
-            # New TSIG key section
-            if ":" not in line:
-                current_key = line.strip()
-                result["result"][current_key] = {}
-            elif current_key and ":" in line:
-                key, value = line.split(":", 1)
-                result["result"][current_key][key.strip()] = value.strip()
+            match = cls.TSIG_LINE_RE.match(line.strip())
+            if match:
+                name, secret, algorithm = match.groups()
+                result["result"][name] = {"secret": secret, "algorithm": algorithm}
 
         return result
 
@@ -306,20 +353,29 @@ class ResponseParser:
     def _parse_cookie_secrets(cls, data: str) -> Dict[str, Any]:
         """Parse the response from the 'print_cookie_secrets' command.
 
+        The server prints one line per secret in the format:
+        <status>: <hex secret>  e.g. 'active : fadc87...' or 'staging: 0123...'
+        (the status is padded to align the colons).
+
         Args:
             data: The response data as a string
 
         Returns:
-            Dictionary containing cookie secret information
+            Dictionary containing cookie secret information,
+            mapping each status ('active', 'staging') to its hex secret
         """
-        result: Dict[str, Any] = {"success": True, "result": []}
+        result: Dict[str, Any] = {"success": True, "result": {}}
 
         for line in data.split("\n"):
             line = line.strip()
-            if not line or "=" not in line:
+            if not line or ":" not in line:
                 continue
 
-            secret, status = line.split("=", 1)
-            result["result"].append({"secret": secret.strip(), "status": status.strip()})
+            status, secret = line.split(":", 1)
+            status = status.strip()
+            secret = secret.strip()
+            if not status or not secret:
+                continue
+            result["result"][status] = secret
 
         return result

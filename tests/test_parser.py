@@ -123,21 +123,24 @@ class TestResponseParserOk(unittest.TestCase):
 
 class TestResponseParserTransfer(unittest.TestCase):
     def test_parse_transfer_with_zone_count(self):
-        raw = ResponseParser._parse("transfer", "ok, 3 zones transferred\n")
-        self.assertTrue(raw["success"])
-        self.assertEqual(raw["zones"], 3)
+        result = ResponseParser.parse("transfer", "ok, 3 zones\n")
+        self.assertTrue(result.is_success())
+        assert result.data is not None
+        self.assertEqual(result.data["zones"], 3)
 
     def test_parse_force_transfer_success(self):
         result = ResponseParser.parse("force_transfer", "ok\n")
         self.assertTrue(result.is_success())
 
     def test_parse_transfer_no_zone_count(self):
-        raw = ResponseParser._parse("transfer", "ok\n")
-        self.assertIsNone(raw["zones"])
+        result = ResponseParser.parse("transfer", "ok\n")
+        assert result.data is not None
+        self.assertIsNone(result.data["zones"])
 
     def test_parse_transfer_singular_zone(self):
-        raw = ResponseParser._parse("transfer", "ok, 1 zone transferred\n")
-        self.assertEqual(raw["zones"], 1)
+        result = ResponseParser.parse("transfer", "ok, 1 zones\n")
+        assert result.data is not None
+        self.assertEqual(result.data["zones"], 1)
 
     def test_parse_transfer_failure(self):
         result = ResponseParser.parse("transfer", "error: no such zone\n")
@@ -193,7 +196,7 @@ class TestResponseParserServerPid(unittest.TestCase):
 
 
 class TestResponseParserTsig(unittest.TestCase):
-    TSIG_DATA = "tsig-key.example.com\n\talgorithm: hmac-sha256\n\tsecret: c2VjcmV0\n"
+    TSIG_DATA = 'key: name: "tsig-key.example.com" secret: "c2VjcmV0" algorithm: hmac-sha256\n' 
 
     def test_parse_print_tsig_success(self):
         result = ResponseParser.parse("print_tsig", self.TSIG_DATA)
@@ -206,7 +209,7 @@ class TestResponseParserTsig(unittest.TestCase):
 
 
 class TestResponseParserCookieSecrets(unittest.TestCase):
-    COOKIE_DATA = "deadbeef01234567=active\n01234567deadbeef=staging\n"
+    COOKIE_DATA = "active : deadbeef01234567\nstaging: 01234567deadbeef\n"
 
     def test_parse_cookie_secrets_success(self):
         # result["result"] is a list, tested via _parse to avoid Dict[str,Any] annotation mismatch
@@ -214,15 +217,13 @@ class TestResponseParserCookieSecrets(unittest.TestCase):
         self.assertTrue(raw["success"])
         cookies = raw["result"]
         self.assertEqual(len(cookies), 2)
-        self.assertEqual(cookies[0]["secret"], "deadbeef01234567")
-        self.assertEqual(cookies[0]["status"], "active")
-        self.assertEqual(cookies[1]["secret"], "01234567deadbeef")
-        self.assertEqual(cookies[1]["status"], "staging")
+        self.assertEqual(cookies["active"], "deadbeef01234567")
+        self.assertEqual(cookies["staging"], "01234567deadbeef")
 
     def test_parse_cookie_secrets_single(self):
-        raw = ResponseParser._parse("print_cookie_secrets", "abc123=active\n")
+        raw = ResponseParser._parse("print_cookie_secrets", "active : abc123\n")
         self.assertTrue(raw["success"])
-        self.assertEqual(raw["result"][0]["status"], "active")
+        self.assertEqual(raw["result"]["active"], "abc123")
 
 
 if __name__ == "__main__":

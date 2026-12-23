@@ -21,6 +21,18 @@ BUFSIZE = 8192
 # Default timeout for socket operations (seconds)
 DEFAULT_TIMEOUT = 30.0
 
+# Commands that read additional input lines from the control channel
+# (nsd-control forwards stdin for these, terminated by a \x04 line)
+BULK_INPUT_COMMANDS = ("addzones", "delzones")
+
+# End-of-transmission marker line for bulk input commands
+BULK_INPUT_EOT = "\x04\n"
+
+# Control characters that must never appear in commands or arguments.
+# Newlines would allow injecting additional commands into the protocol
+# stream, \x04 would terminate bulk input early.
+FORBIDDEN_CHARS = ("\n", "\r", "\x00", "\x04")
+
 
 class Client:
     """Client for interacting with the NSD (Name Server Daemon) control interface.
@@ -253,11 +265,19 @@ class Client:
                 sock.settimeout(self.timeout)
                 sock.connect(str(self.unix_socket))
                 # Wrap with SSL - use empty string as server_hostname for Unix socket
-                self.sock = context.wrap_socket(sock, server_hostname="localhost")
+                try:
+                    self.sock = context.wrap_socket(sock, server_hostname="localhost")
+                except Exception:
+                    sock.close()
+                    raise
             else:
                 # For TCP, create connection and wrap with SSL
                 sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
-                self.sock = context.wrap_socket(sock, server_hostname=self.host)
+                try:
+                    self.sock = context.wrap_socket(sock, server_hostname=self.host)
+                except Exception:
+                    sock.close()
+                    raise
                 self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
             self.sock.settimeout(self.timeout)
 
@@ -329,10 +349,23 @@ class Client:
             NSDConnectionError: If connection is lost
             NSDTimeoutError: If the operation times out
             NSDError: For other errors
+            ValueError: If command or arguments contain control characters
         """
-        command_parts = [f"NSDCT{NSD_CONTROL_VERSION}", command] + [str(arg) for arg in args]
+        bulk_input = command in BULK_INPUT_COMMANDS
+
+        command_parts = [f"NSDCT{NSD_CONTROL_VERSION}", command]
+        if not bulk_input:
+            command_parts += [str(arg) for arg in args]
         logger.debug("Sending command: %s %s", command, command_parts)
         self._write(" ".join(command_parts) + "\n")
+
+        if bulk_input:
+            # addzones/delzones read zone list lines from the control channel
+            # after the command line, terminated by a \x04 (EOT) line - the
+            # same protocol nsd-control uses when forwarding stdin.
+            for arg in args:
+                self._write(str(arg) + "\n")
+            self._write(BULK_INPUT_EOT)
 
         # Get response
         response = self._fetch()
@@ -351,15 +384,20 @@ class Client:
             socket.error: If a socket error occurs
         """
         if not self.sock:
-            raise RuntimeError("Socket not connected")
+            raise NSDConnectionError("Not connected to NSD control port")
 
         try:
             if isinstance(data, str):
                 data = data.encode("ascii")
             self.sock.sendall(data)
-        except (socket.timeout, ssl.SSLError, socket.error):
+        except socket.timeout as e:
             self.close()
-            raise
+            raise NSDTimeoutError(f"Write operation timed out after {self.timeout}s") from e
+        except OSError as e:
+            # Broken sockets surface as OSError (ssl.SSLError is a subclass);
+            # the connection is unusable afterwards either way
+            self.close()
+            raise NSDConnectionError(f"Connection lost while sending data: {e}") from e
 
     def _fetch(self) -> str:
         """Fetch the response from the NSD control socket.
@@ -421,8 +459,10 @@ class Client:
         """Send a command to the NSD control port and return the response.
 
         Args:
-            cmd: Command to send (e.g., 'status', 'reload')
-            args: Optional command arguments
+            command: Command to send (e.g., 'status', 'reload')
+            args: Optional command arguments. For the bulk input commands
+                'addzones' and 'delzones' each argument is sent as one input
+                line instead of a command line argument.
             timeout: Optional timeout in seconds (overrides instance timeout)
 
         Returns:
@@ -436,6 +476,12 @@ class Client:
         """
         if not isinstance(command, str) or not command.strip():
             raise ValueError("Command must be a non-empty string")
+
+        for token in (command, *args):
+            token = str(token)
+            for char in FORBIDDEN_CHARS:
+                if char in token:
+                    raise ValueError(f"Command or argument contains forbidden control character {char!r}: {token!r}")
 
         try:
             # Ensure we're connected
